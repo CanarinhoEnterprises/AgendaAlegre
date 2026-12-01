@@ -31,15 +31,19 @@ public class ReservaService {
 	private final SolicitanteRepository solicitanteRepository;
 	private final EspacoRepository espacoRepository;
 	private final AdministradorRepository administradorRepository;
+	private final RestricaoReservaService restricaoReservaService;
 
 
 	public ReservaService(ReservaRepository reservaRepository,
 			SolicitanteRepository solicitanteRepository,
-			EspacoRepository espacoRepository,AdministradorRepository administradorRepository) {
+			EspacoRepository espacoRepository,
+			AdministradorRepository administradorRepository,
+			RestricaoReservaService restricaoReservaService) {
 		this.reservaRepository = reservaRepository;
 		this.solicitanteRepository = solicitanteRepository;
 		this.espacoRepository = espacoRepository;
 		this.administradorRepository = administradorRepository;
+		this.restricaoReservaService = restricaoReservaService;
 	}
 
 	@Transactional
@@ -63,7 +67,9 @@ public class ReservaService {
 		preencherReserva(reserva, dto, solicitante, espaco);
 		reserva.setDtSolicitacao(LocalDateTime.now());
 		reserva.setStatus(StatusReserva.EM_ANALISE);
-		return reservaRepository.save(reserva);
+		Reserva salva = reservaRepository.save(reserva);
+		restricaoReservaService.aplicarRestricoesNaReserva(salva);
+		return salva;
 	}
 
 	public List<Reserva> listar() {
