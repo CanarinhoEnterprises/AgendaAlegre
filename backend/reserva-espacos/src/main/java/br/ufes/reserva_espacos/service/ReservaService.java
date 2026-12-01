@@ -11,39 +11,65 @@ import br.ufes.reserva_espacos.dto.reservadto.CadastroReservaDTO;
 import br.ufes.reserva_espacos.dto.reservadto.CancelarReservaDTO;
 import br.ufes.reserva_espacos.dto.reservadto.ReservaResponseDTO;
 import br.ufes.reserva_espacos.entity.Administrador;
+import br.ufes.reserva_espacos.entity.Arquivo;
 import br.ufes.reserva_espacos.entity.Espaco;
+import br.ufes.reserva_espacos.entity.Pendencia;
 import br.ufes.reserva_espacos.entity.Reserva;
 import br.ufes.reserva_espacos.entity.Solicitante;
 import br.ufes.reserva_espacos.entity.Usuario;
 import br.ufes.reserva_espacos.enums.StatusEspaco;
 import br.ufes.reserva_espacos.enums.StatusReserva;
 import br.ufes.reserva_espacos.repositories.AdministradorRepository;
+import br.ufes.reserva_espacos.repositories.ArquivoRepository;
 import br.ufes.reserva_espacos.repositories.EspacoRepository;
+import br.ufes.reserva_espacos.repositories.PendenciaRepository;
 import br.ufes.reserva_espacos.repositories.ReservaRepository;
 import br.ufes.reserva_espacos.repositories.SolicitanteRepository;
+import br.ufes.reserva_espacos.repositories.TermoAceitoRepository;
 import br.ufes.reserva_espacos.repositories.UsuarioRepository;
 import jakarta.transaction.Transactional;
 
 @Service
 public class ReservaService {
 
+	private static final List<StatusReserva> STATUS_ATIVOS = List.of(
+			StatusReserva.DOCUMENTOS_PENDENTES,
+			StatusReserva.EM_ANALISE,
+			StatusReserva.APROVADA,
+			StatusReserva.AGUARDANDO_TERMO,
+			StatusReserva.CONFIRMADA);
+
 	private final ReservaRepository reservaRepository;
 	private final SolicitanteRepository solicitanteRepository;
 	private final EspacoRepository espacoRepository;
 	private final AdministradorRepository administradorRepository;
-
+	private final PendenciaRepository pendenciaRepository;
+	private final ArquivoRepository arquivoRepository;
+	private final TermoAceitoRepository termoAceitoRepository;
 
 	public ReservaService(ReservaRepository reservaRepository,
 			SolicitanteRepository solicitanteRepository,
-			EspacoRepository espacoRepository,AdministradorRepository administradorRepository) {
+			EspacoRepository espacoRepository,
+			AdministradorRepository administradorRepository,
+			PendenciaRepository pendenciaRepository,
+			ArquivoRepository arquivoRepository,
+			TermoAceitoRepository termoAceitoRepository) {
 		this.reservaRepository = reservaRepository;
 		this.solicitanteRepository = solicitanteRepository;
 		this.espacoRepository = espacoRepository;
 		this.administradorRepository = administradorRepository;
+		this.pendenciaRepository = pendenciaRepository;
+		this.arquivoRepository = arquivoRepository;
+		this.termoAceitoRepository = termoAceitoRepository;
 	}
 
 	@Transactional
 	public Reserva cadastrar(CadastroReservaDTO dto) {
+		long reservasSimultaneas = reservaRepository.countBySolicitante_IdSolicitanteAndStatusIn(
+				dto.getIdSolicitante(), STATUS_ATIVOS);
+		if (reservasSimultaneas >= 2) {
+			throw new RuntimeException("Um solicitante pode possuir no máximo 2 solicitações ou reservas simultâneas.");
+		}
 
 
 		if (reservaRepository.existsByEspaco_IdEspacoAndDtUsoAndStatusAndHoraInicioLessThanAndHoraFimGreaterThan(
@@ -139,8 +165,27 @@ public class ReservaService {
 			throw new RuntimeException("Reserva rejeitada não pode ser cancelada.");
 		}
 
+		if (!administrador) {
+			if (reserva.getDtSolicitacao() != null
+					&& LocalDateTime.now().isBefore(reserva.getDtSolicitacao().plusDays(1))) {
+				throw new RuntimeException("A reserva só pode ser cancelada após no mínimo 1 dia do registro.");
+			}
+			if (reserva.getDtUso() != null
+					&& LocalDate.now().isAfter(reserva.getDtUso().minusDays(2))) {
+				throw new RuntimeException("A reserva deve ser cancelada com no mínimo 2 dias de antecedência.");
+			}
+		}
+
+		String motivo = (dto.getMotivo() != null && !dto.getMotivo().isBlank())
+				? dto.getMotivo().trim()
+				: "Cancelamento solicitado pelo usuário";
+
+		limparVinculosCancelamento(reserva.getIdReserva());
+
 		reserva.setStatus(StatusReserva.CANCELADA);
 		reserva.setDtCancelamento(LocalDateTime.now());
+		reserva.setMotivoCancelamento(motivo);
+		reserva.setCanceladoPor(administrador ? "ADMINISTRADOR" : "SOLICITANTE");
 		return reservaRepository.save(reserva);
 	}
 
@@ -152,10 +197,28 @@ public class ReservaService {
 			throw new RuntimeException("Reserva já está cancelada.");
 		}
 
+		limparVinculosCancelamento(reserva.getIdReserva());
+
 		reserva.setStatus(StatusReserva.CANCELADA);
 		reserva.setDtCancelamento(LocalDateTime.now());
+		reserva.setMotivoCancelamento("Cancelado pelo administrador");
+		reserva.setCanceladoPor("ADMINISTRADOR");
 
 		return reservaRepository.save(reserva);
+	}
+
+	private void limparVinculosCancelamento(Integer idReserva) {
+		List<Pendencia> pendencias = pendenciaRepository.findByReserva_IdReservaOrderByDtCriacaoDesc(idReserva);
+		for (Pendencia pendencia : pendencias) {
+			List<Arquivo> arquivos = arquivoRepository.findByPendencia_IdPendenciaOrderByDtUploadDesc(pendencia.getIdPendencia());
+			if (!arquivos.isEmpty()) {
+				arquivoRepository.deleteAll(arquivos);
+			}
+		}
+		if (!pendencias.isEmpty()) {
+			pendenciaRepository.deleteAll(pendencias);
+		}
+		termoAceitoRepository.findByReserva_IdReserva(idReserva).ifPresent(termoAceitoRepository::delete);
 	}
 
 	@Transactional

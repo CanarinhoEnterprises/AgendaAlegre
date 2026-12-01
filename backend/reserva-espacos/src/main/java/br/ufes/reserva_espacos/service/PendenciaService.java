@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import br.ufes.reserva_espacos.dto.pendenciadto.CadastroPendenciaDTO;
@@ -12,6 +13,7 @@ import br.ufes.reserva_espacos.entity.Pendencia;
 import br.ufes.reserva_espacos.entity.Reserva;
 import br.ufes.reserva_espacos.entity.TipoDoc;
 import br.ufes.reserva_espacos.enums.StatusPendencia;
+import br.ufes.reserva_espacos.enums.StatusReserva;
 import br.ufes.reserva_espacos.repositories.AdministradorRepository;
 import br.ufes.reserva_espacos.repositories.PendenciaRepository;
 import br.ufes.reserva_espacos.repositories.ReservaRepository;
@@ -93,6 +95,10 @@ public class PendenciaService {
         }
 
         Pendencia pend = pendencia.get();
+        if (pend.getStatus() != StatusPendencia.ABERTA && dto.getStatus() == StatusPendencia.ABERTA) {
+            throw new RuntimeException("Uma pendência atendida não pode retornar ao estado ABERTA.");
+        }
+
         pend.setStatus(dto.getStatus());
         pend.setDescricao(dto.getDescricao());
         pend.setTipo(dto.getTipo());
@@ -118,6 +124,28 @@ public class PendenciaService {
         }
 
         return pendenciaRepository.save(pend);
+    }
+
+    @Scheduled(cron = "0 0 2 * * *")
+    public void cancelarPendenciasExpiradas() {
+        LocalDateTime limite = LocalDateTime.now().minusDays(15);
+        List<Pendencia> abertas = pendenciaRepository.findByStatusOrderByDtCriacaoDesc(StatusPendencia.ABERTA);
+        for (Pendencia p : abertas) {
+            if (p.getDtCriacao() != null && p.getDtCriacao().isBefore(limite)) {
+                p.setStatus(StatusPendencia.CANCELADA);
+                p.setDtResolucao(LocalDateTime.now());
+                pendenciaRepository.save(p);
+
+                Reserva r = p.getReserva();
+                if (r != null && r.getStatus() != StatusReserva.CANCELADA && r.getStatus() != StatusReserva.REJEITADA) {
+                    r.setStatus(StatusReserva.CANCELADA);
+                    r.setDtCancelamento(LocalDateTime.now());
+                    r.setMotivoCancelamento("Cancelada automaticamente por expiração de pendência (15 dias)");
+                    r.setCanceladoPor("SISTEMA");
+                    reservaRepository.save(r);
+                }
+            }
+        }
     }
 
     public void excluir(Integer id) {

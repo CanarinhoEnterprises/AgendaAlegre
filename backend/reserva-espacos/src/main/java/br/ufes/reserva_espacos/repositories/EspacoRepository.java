@@ -11,4 +11,6 @@ public interface EspacoRepository extends JpaRepository<Espaco, Integer> {
 	List<Espaco> findAllByOrderByNomeAsc();
 
 	List<Espaco> findAllByStatusOrderByNomeAsc(StatusEspaco status);
+
+	List<Espaco> findByStatusNotOrderByNomeAsc(StatusEspaco status);
 }
