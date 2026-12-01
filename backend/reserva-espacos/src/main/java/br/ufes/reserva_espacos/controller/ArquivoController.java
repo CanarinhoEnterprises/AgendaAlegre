@@ -3,7 +3,9 @@ package br.ufes.reserva_espacos.controller;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -13,7 +15,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import br.ufes.reserva_espacos.dto.arquivodto.CadastroArquivoDTO;
 import br.ufes.reserva_espacos.entity.Arquivo;
@@ -38,6 +42,26 @@ public class ArquivoController {
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
+    }
+
+    @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Arquivo> upload(
+            @RequestParam("idPendencia") Integer idPendencia,
+            @RequestParam("idTipoDoc") Integer idTipoDoc,
+            @RequestParam("file") MultipartFile file) {
+        Arquivo arquivo = arquivoService.upload(idPendencia, idTipoDoc, file);
+        return ResponseEntity.status(HttpStatus.CREATED).body(arquivo);
+    }
+
+    @GetMapping("/{id}/download")
+    public ResponseEntity<byte[]> download(@PathVariable Integer id) {
+        Arquivo meta = arquivoService.consultar(id)
+                .orElseThrow(() -> new RuntimeException("Arquivo não encontrado"));
+        byte[] conteudo = arquivoService.baixarDescriptografado(id);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + meta.getNome() + "\"")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(conteudo);
     }
 
     @GetMapping

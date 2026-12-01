@@ -1,6 +1,7 @@
 package br.ufes.reserva_espacos.service;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -8,11 +9,17 @@ import org.springframework.stereotype.Service;
 import br.ufes.reserva_espacos.dto.analisereservadto.CadastroAnaliseReservaDTO;
 import br.ufes.reserva_espacos.entity.Administrador;
 import br.ufes.reserva_espacos.entity.AnaliseReserva;
+import br.ufes.reserva_espacos.entity.Pendencia;
 import br.ufes.reserva_espacos.entity.Reserva;
+import br.ufes.reserva_espacos.entity.TermoAceito;
+import br.ufes.reserva_espacos.enums.StatusPendencia;
 import br.ufes.reserva_espacos.enums.StatusReserva;
 import br.ufes.reserva_espacos.repositories.AdministradorRepository;
 import br.ufes.reserva_espacos.repositories.AnaliseReservaRepository;
+import br.ufes.reserva_espacos.repositories.ModeloTermoRepository;
+import br.ufes.reserva_espacos.repositories.PendenciaRepository;
 import br.ufes.reserva_espacos.repositories.ReservaRepository;
+import br.ufes.reserva_espacos.repositories.TermoAceitoRepository;
 import jakarta.transaction.Transactional;
 
 @Service
@@ -21,13 +28,24 @@ public class AnaliseReservaService {
     private final ReservaRepository reservaRepository;
     private final AdministradorRepository administradorRepository;
     private final ReservaService reservaService;
+    private final PendenciaRepository pendenciaRepository;
+    private final TermoAceitoRepository termoAceitoRepository;
+    private final ModeloTermoRepository modeloTermoRepository;
 
-    public AnaliseReservaService(AnaliseReservaRepository analiseReservaRepository, ReservaRepository reservaRepository,
-                                  AdministradorRepository administradorRepository, ReservaService reservaService) {
+    public AnaliseReservaService(AnaliseReservaRepository analiseReservaRepository,
+                                 ReservaRepository reservaRepository,
+                                 AdministradorRepository administradorRepository,
+                                 ReservaService reservaService,
+                                 PendenciaRepository pendenciaRepository,
+                                 TermoAceitoRepository termoAceitoRepository,
+                                 ModeloTermoRepository modeloTermoRepository) {
         this.analiseReservaRepository = analiseReservaRepository;
         this.reservaRepository = reservaRepository;
         this.administradorRepository = administradorRepository;
         this.reservaService = reservaService;
+        this.pendenciaRepository = pendenciaRepository;
+        this.termoAceitoRepository = termoAceitoRepository;
+        this.modeloTermoRepository = modeloTermoRepository;
     }
 
     @Transactional
@@ -41,17 +59,29 @@ public class AnaliseReservaService {
             throw new RuntimeException("Reserva não está em análise");
         }
 
-        if (analiseReservaRepository.findByReserva_IdReserva(dto.getIdReserva()).isPresent()) {
-            throw new RuntimeException("Reserva já possui uma análise");
-        }
-
         Administrador admin = administradorRepository.findById(dto.getIdAdministrador())
                 .orElseThrow(() -> new RuntimeException("Administrador não encontrado"));
 
         LocalDate dtAnalise = dto.getDtAnalise() != null ? dto.getDtAnalise() : LocalDate.now();
 
+        if (reserva.getDtSolicitacao() != null && dtAnalise.isBefore(reserva.getDtSolicitacao().toLocalDate())) {
+            throw new RuntimeException("A data da análise não pode ser anterior à data da solicitação da reserva.");
+        }
+
+        if (reserva.getDtUso() != null && dtAnalise.isAfter(reserva.getDtUso().minusDays(5))) {
+            throw new RuntimeException("A solicitação de reserva deve ser analisada até no máximo 5 dias antes da data de uso.");
+        }
+
         if (Boolean.FALSE.equals(dto.getAprovado()) && (dto.getObservacao() == null || dto.getObservacao().trim().isEmpty())) {
             throw new RuntimeException("O motivo da rejeição é obrigatório.");
+        }
+
+        if (Boolean.TRUE.equals(dto.getAprovado())) {
+            List<Pendencia> pendencias = pendenciaRepository.findByReserva_IdReservaOrderByDtCriacaoDesc(reserva.getIdReserva());
+            boolean temPendenciaAberta = pendencias.stream().anyMatch(p -> p.getStatus() == StatusPendencia.ABERTA);
+            if (temPendenciaAberta) {
+                throw new RuntimeException("Reservas com pendências abertas não podem ser aprovadas.");
+            }
         }
 
         AnaliseReserva analise = new AnaliseReserva();
@@ -64,23 +94,32 @@ public class AnaliseReservaService {
 
         if (Boolean.TRUE.equals(dto.getAprovado())) {
 
-    boolean conflito = reservaService.existeConflitoDeAprovacao(
-            reserva.getEspaco().getIdEspaco(),
-            reserva.getDtUso(),
-            reserva.getHoraInicio(),
-            reserva.getHoraFim(),
-            reserva.getIdReserva());
+            boolean conflito = reservaService.existeConflitoDeAprovacao(
+                    reserva.getEspaco().getIdEspaco(),
+                    reserva.getDtUso(),
+                    reserva.getHoraInicio(),
+                    reserva.getHoraFim(),
+                    reserva.getIdReserva());
 
-    if (conflito) {
-        throw new RuntimeException(
-                "Já existe uma reserva aprovada para este espaço nesse horário.");
-    }
+            if (conflito) {
+                throw new RuntimeException(
+                        "Já existe uma reserva aprovada para este espaço nesse horário.");
+            }
 
-    reservaService.aprovar(reserva);
+            reservaService.aprovar(reserva);
 
-} else {
-    reservaService.rejeitar(reserva);
-}
+            if (termoAceitoRepository.findByReserva_IdReserva(reserva.getIdReserva()).isEmpty()) {
+                TermoAceito termo = new TermoAceito();
+                termo.setReserva(reserva);
+                termo.setDtGeracao(java.time.LocalDateTime.now());
+                termo.setDtAceite(null);
+                modeloTermoRepository.findAll().stream().findFirst().ifPresent(termo::setModeloTermo);
+                termoAceitoRepository.save(termo);
+            }
+
+        } else {
+            reservaService.rejeitar(reserva);
+        }
 
         return salva;
     }
