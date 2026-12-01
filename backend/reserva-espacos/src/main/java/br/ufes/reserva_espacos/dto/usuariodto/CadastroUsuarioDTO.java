@@ -3,6 +3,7 @@ package br.ufes.reserva_espacos.dto.usuariodto;
 import br.ufes.reserva_espacos.enums.TipoPessoa;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 
 public class CadastroUsuarioDTO {
 
@@ -16,6 +17,10 @@ public class CadastroUsuarioDTO {
     private String email;
 
     @NotBlank(message = "Senha é obrigatório")
+    @Pattern(
+        regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{10,}$",
+        message = "A senha deve ter pelo menos 10 caracteres, incluindo 1 número, 1 letra maiúscula, 1 letra minúscula e 1 caractere especial."
+    )
     private String senha;
 
     @NotBlank(message = "Cpf/Cnpj é obrigatório")

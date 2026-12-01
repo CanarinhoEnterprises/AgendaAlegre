@@ -7,6 +7,8 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -25,6 +27,11 @@ public class SecurityConfig {
     @Bean
     public JwtAuthenticationFilter jwtAuthenticationFilter() {
         return new JwtAuthenticationFilter(jwtService);
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
     }
     
     @Bean
@@ -48,12 +55,57 @@ public class SecurityConfig {
                 .requestMatchers("/assets/css/**").permitAll()
                 .requestMatchers("/assets/img/**").permitAll()
                 .requestMatchers("/assets/js/**").permitAll()
-                .requestMatchers("/enderecos/**").permitAll()
-                .requestMatchers("/espacos/**").permitAll()
-                .requestMatchers("/tipos-espaco/**").permitAll()
-                .requestMatchers("/recursos-acessibilidade/**").permitAll()
-                .requestMatchers("/usuarios/admin").hasRole("ADMINISTRADOR")
                 .requestMatchers("/favicon.ico").permitAll()
+
+                // Consultas públicas (somente leitura)
+                .requestMatchers(HttpMethod.GET,
+                    "/enderecos/**",
+                    "/cidades/**",
+                    "/espacos/**",
+                    "/tipos-espaco/**",
+                    "/recursos-acessibilidade/**",
+                    "/equipamentos/**"
+                ).permitAll()
+
+                // Operações administrativas (RN27)
+                .requestMatchers(HttpMethod.POST,
+                    "/espacos/**",
+                    "/enderecos/**",
+                    "/cidades/**",
+                    "/tipos-espaco/**",
+                    "/recursos-acessibilidade/**",
+                    "/equipamentos/**",
+                    "/ocorrencias/**",
+                    "/modelos-termo/**",
+                    "/tipos-doc/**",
+                    "/analises-reserva/**"
+                ).hasRole("ADMINISTRADOR")
+                .requestMatchers(HttpMethod.PUT,
+                    "/espacos/**",
+                    "/enderecos/**",
+                    "/cidades/**",
+                    "/tipos-espaco/**",
+                    "/recursos-acessibilidade/**",
+                    "/equipamentos/**",
+                    "/ocorrencias/**",
+                    "/modelos-termo/**",
+                    "/tipos-doc/**",
+                    "/analises-reserva/**"
+                ).hasRole("ADMINISTRADOR")
+                .requestMatchers(HttpMethod.DELETE,
+                    "/espacos/**",
+                    "/enderecos/**",
+                    "/cidades/**",
+                    "/tipos-espaco/**",
+                    "/recursos-acessibilidade/**",
+                    "/equipamentos/**",
+                    "/ocorrencias/**",
+                    "/modelos-termo/**",
+                    "/tipos-doc/**",
+                    "/analises-reserva/**"
+                ).hasRole("ADMINISTRADOR")
+
+                .requestMatchers("/usuarios/admin").hasRole("ADMINISTRADOR")
                 .requestMatchers("/avaliacoes/**").authenticated()
                 .anyRequest().authenticated()
             )

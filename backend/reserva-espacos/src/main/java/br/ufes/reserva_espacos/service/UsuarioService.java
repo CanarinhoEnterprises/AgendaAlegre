@@ -3,7 +3,9 @@ package br.ufes.reserva_espacos.service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import br.ufes.reserva_espacos.dto.usuariodto.CadastroUsuarioDTO;
@@ -20,16 +22,22 @@ import jakarta.transaction.Transactional;
 public class UsuarioService {
     
     
+    private static final Pattern SENHA_FORTE_PATTERN =
+            Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{10,}$");
+
     private final UsuarioRepository usuarioRepository;
     private final SolicitanteRepository solicitanteRepository;
     private final AdministradorRepository administradorRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public UsuarioService(UsuarioRepository usuarioRepository,
                           SolicitanteRepository solicitanteRepository,
-                          AdministradorRepository administradorRepository) {
+                          AdministradorRepository administradorRepository,
+                          PasswordEncoder passwordEncoder) {
         this.usuarioRepository = usuarioRepository;
         this.solicitanteRepository = solicitanteRepository;
         this.administradorRepository = administradorRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional
@@ -43,12 +51,14 @@ public class UsuarioService {
             throw new RuntimeException("CPF/CNPJ já cadastrado.");
         }
 
+        validarSenhaForte(dto.getSenha());
+
         Usuario usuario = new Usuario();
 
         usuario.setNome(dto.getNome());
         usuario.setTelefone(dto.getTelefone());
         usuario.setEmail(dto.getEmail());
-        usuario.setSenha(dto.getSenha());
+        usuario.setSenha(passwordEncoder.encode(dto.getSenha()));
 
         usuario = usuarioRepository.save(usuario);
 
@@ -114,8 +124,18 @@ public class UsuarioService {
         usuario.setNome(dados.getNome());
         usuario.setTelefone(dados.getTelefone());
         usuario.setEmail(dados.getEmail());
-        usuario.setSenha(dados.getSenha());
+        if (dados.getSenha() != null && !dados.getSenha().isBlank()) {
+            validarSenhaForte(dados.getSenha());
+            usuario.setSenha(passwordEncoder.encode(dados.getSenha()));
+        }
 
         return UsuarioResponseDTO.from(usuarioRepository.save(usuario));
+    }
+
+    private void validarSenhaForte(String senha) {
+        if (senha == null || !SENHA_FORTE_PATTERN.matcher(senha).matches()) {
+            throw new RuntimeException(
+                    "A senha deve ter pelo menos 10 caracteres, incluindo 1 número, 1 letra maiúscula, 1 letra minúscula e 1 caractere especial.");
+        }
     }
 }
