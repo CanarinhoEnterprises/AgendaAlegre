@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relatórios e Indicadores - Agenda Alegre</title>
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <link rel="stylesheet" href="/assets/css/header.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <main class="container" style="padding: 24px; max-width: 1100px; margin: 0 auto;">
+        <h1>Indicadores e Relatórios de Utilização</h1>
+
+        <section style="display: flex; gap: 12px; align-items: end; margin: 16px 0;">
+            <div>
+                <label for="filtroInicio">Início</label><br>
+                <input type="date" id="filtroInicio">
+            </div>
+            <div>
+                <label for="filtroFim">Fim</label><br>
+                <input type="date" id="filtroFim">
+            </div>
+            <button type="button" id="btnFiltrar">Atualizar Indicadores</button>
+            <button type="button" id="btnGerarRelatorio">Gerar e Salvar Relatório</button>
+        </section>
+
+        <section id="cardsResumo" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px;">
+            <div class="card"><h3>Total Reservas</h3><p id="totalReservas">0</p></div>
+            <div class="card"><h3>Aprovadas / Confirmadas</h3><p id="totalAprovadas">0</p></div>
+            <div class="card"><h3>Rejeitadas</h3><p id="totalRejeitadas">0</p></div>
+            <div class="card"><h3>Participantes Previstos</h3><p id="totalParticipantes">0</p></div>
+        </section>
+
+        <section style="margin-bottom: 24px;">
+            <h2>Ocupação nos Últimos 6 Meses</h2>
+            <canvas id="graficoOcupacao" height="100"></canvas>
+        </section>
+
+        <section style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div>
+                <h2>Espaços Mais Utilizados</h2>
+                <ul id="listaEspacos"></ul>
+            </div>
+            <div>
+                <h2>Categorias Mais Utilizadas</h2>
+                <ul id="listaCategorias"></ul>
+            </div>
+        </section>
+    </main>
+
+    <script src="/assets/js/relatorios.js"></script>
+</body>
+</html>
