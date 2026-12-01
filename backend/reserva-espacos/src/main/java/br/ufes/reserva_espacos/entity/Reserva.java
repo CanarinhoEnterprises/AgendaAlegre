@@ -121,12 +121,34 @@ public class Reserva {
 	@Column(name = "dtcancelamento")
 	private LocalDateTime dtCancelamento;
 
+	@Column(name = "motivocancelamento", length = 500)
+	private String motivoCancelamento;
+
+	@Column(name = "canceladopor", length = 120)
+	private String canceladoPor;
+
 	public LocalDateTime getDtCancelamento() {
 		return dtCancelamento;
 	}
 
 	public void setDtCancelamento(LocalDateTime dtCancelamento) {
 		this.dtCancelamento = dtCancelamento;
+	}
+
+	public String getMotivoCancelamento() {
+		return motivoCancelamento;
+	}
+
+	public void setMotivoCancelamento(String motivoCancelamento) {
+		this.motivoCancelamento = motivoCancelamento;
+	}
+
+	public String getCanceladoPor() {
+		return canceladoPor;
+	}
+
+	public void setCanceladoPor(String canceladoPor) {
+		this.canceladoPor = canceladoPor;
 	}
 
 	@Column(name = "dtconfirmacao")

@@ -1,10 +1,13 @@
 package br.ufes.reserva_espacos.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import br.ufes.reserva_espacos.dto.avaliacaodto.AvaliacaoResponseDTO;
@@ -37,6 +40,27 @@ public class AvaliacaoService {
         Reserva r = reserva.get();
         if (r.getStatus() != StatusReserva.CONFIRMADA) {
             throw new RuntimeException("Apenas reservas confirmadas podem ser avaliadas");
+        }
+
+        // RN28 / RN31: Apenas após o período marcado da reserva
+        if (r.getDtUso() != null && r.getHoraFim() != null
+                && LocalDateTime.of(r.getDtUso(), r.getHoraFim()).isAfter(LocalDateTime.now())) {
+            throw new RuntimeException("A avaliação só pode ser realizada após o término do período da reserva.");
+        }
+
+        // RN69: Prazo máximo de 1 mês após a data da reserva
+        if (r.getDtUso() != null && LocalDate.now().isAfter(r.getDtUso().plusMonths(1))) {
+            throw new RuntimeException("O prazo máximo de 1 mês após a data da reserva para avaliar expirou.");
+        }
+
+        // RN32: Solicitante só pode avaliar reservas realizadas por ele
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
+            String emailLogado = auth.getName();
+            if (r.getSolicitante() != null && r.getSolicitante().getUsuario() != null
+                    && !emailLogado.equalsIgnoreCase(r.getSolicitante().getUsuario().getEmail())) {
+                throw new RuntimeException("O solicitante só pode avaliar reservas realizadas por ele.");
+            }
         }
 
         // RN09: Uma avaliação por reserva

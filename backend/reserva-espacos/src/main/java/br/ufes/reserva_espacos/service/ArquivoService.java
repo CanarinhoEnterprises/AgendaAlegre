@@ -18,6 +18,7 @@ import br.ufes.reserva_espacos.dto.arquivodto.CadastroArquivoDTO;
 import br.ufes.reserva_espacos.entity.Arquivo;
 import br.ufes.reserva_espacos.entity.Pendencia;
 import br.ufes.reserva_espacos.entity.TipoDoc;
+import br.ufes.reserva_espacos.enums.StatusPendencia;
 import br.ufes.reserva_espacos.repositories.ArquivoRepository;
 import br.ufes.reserva_espacos.repositories.PendenciaRepository;
 import br.ufes.reserva_espacos.repositories.TipoDocRepository;
@@ -117,6 +118,10 @@ public class ArquivoService {
             throw new RuntimeException("Pendência não encontrada");
         }
 
+        if (pendencia.get().getStatus() != StatusPendencia.ABERTA) {
+            throw new RuntimeException("Apenas pendências abertas podem receber documentos.");
+        }
+
         Optional<TipoDoc> tipoDoc = tipoDocRepository.findById(dto.getIdTipoDoc());
         if (tipoDoc.isEmpty()) {
             throw new RuntimeException("Tipo documento não encontrado");
@@ -161,6 +166,10 @@ public class ArquivoService {
         Optional<Pendencia> pendencia = pendenciaRepository.findById(dto.getIdPendencia());
         if (pendencia.isEmpty()) {
             throw new RuntimeException("Pendência não encontrada");
+        }
+
+        if (pendencia.get().getStatus() != StatusPendencia.ABERTA) {
+            throw new RuntimeException("Apenas pendências abertas podem receber documentos.");
         }
 
         Optional<TipoDoc> tipoDoc = tipoDocRepository.findById(dto.getIdTipoDoc());

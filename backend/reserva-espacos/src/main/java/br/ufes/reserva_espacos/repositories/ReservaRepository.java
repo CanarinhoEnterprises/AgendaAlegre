@@ -16,6 +16,8 @@ public interface ReservaRepository extends JpaRepository<Reserva, Integer> {
 
     List<Reserva> findByStatusOrderByDtSolicitacaoDesc(StatusReserva status);
 
+    long countBySolicitante_IdSolicitanteAndStatusIn(Integer idSolicitante, List<StatusReserva> statuses);
+
     boolean existsByEspaco_IdEspacoAndDtUsoAndStatusAndHoraInicioLessThanAndHoraFimGreaterThan(
 	    Integer idEspaco,
 	    LocalDate dtUso,

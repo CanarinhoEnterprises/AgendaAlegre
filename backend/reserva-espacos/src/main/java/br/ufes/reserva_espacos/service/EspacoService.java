@@ -18,6 +18,7 @@ import br.ufes.reserva_espacos.entity.Endereco;
 import br.ufes.reserva_espacos.entity.Espaco;
 import br.ufes.reserva_espacos.entity.RecursoAcessibilidade;
 import br.ufes.reserva_espacos.entity.TipoEspaco;
+import br.ufes.reserva_espacos.enums.StatusEspaco;
 import br.ufes.reserva_espacos.repositories.EnderecoRepository;
 import br.ufes.reserva_espacos.repositories.EspacoRepository;
 import br.ufes.reserva_espacos.repositories.RecursoAcessibilidadeRepository;
@@ -56,6 +57,10 @@ public class EspacoService {
 	}
 
 	public List<Espaco> listar() {
+		return espacoRepository.findByStatusNotOrderByNomeAsc(StatusEspaco.INATIVO);
+	}
+
+	public List<Espaco> listarTodos() {
 		return espacoRepository.findAllByOrderByNomeAsc();
 	}
 

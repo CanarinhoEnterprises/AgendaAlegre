@@ -82,6 +82,13 @@ public class OcorrenciaService {
         }
 
         Ocorrencia ocor = ocorrencia.get();
+        if (dto.getStatus() == StatusOcorrencia.RESOLVIDA
+                && ocor.getTipo() == TipoOcorrencia.MANUTENCAO
+                && espaco.get().getStatus() == StatusEspaco.INTERDITADO) {
+            throw new RuntimeException(
+                    "Atualize o status do espaço para ATIVO ou INATIVO antes de encerrar a ocorrência de manutenção.");
+        }
+
         ocor.setTitulo(dto.getTitulo());
         ocor.setDescricao(dto.getDescricao());
         ocor.setDtRegistro(dto.getDtRegistro());
